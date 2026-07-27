@@ -1,0 +1,196 @@
+--[[
+    Script: Brainrot Farming Hub Co-Pilot
+    Features: Auto Bat, Teleportation, Anti-Ragdoll, Speed Boost
+    Instructions: Paste this into your executor while in-game.
+]]
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+local LocalPlayer = Players.LocalPlayer
+local Character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+local HumanoidRootPart = Character:WaitForChild("HumanoidRootPart")
+local Humanoid = Character:WaitForChild("Humanoid")
+
+-- Settings & States
+local Settings = {
+    AutoBat = false,
+    AntiRagdoll = false,
+    SpeedBoost = false,
+    SpeedValue = 32, -- Default boosted walkspeed
+    TeleportTargetName = ""
+}
+
+-- 1. Auto Bat / Auto Attack Feature
+local function getNearestEnemy()
+    local nearest = nil
+    local shortestDistance = math.huge
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+            local enemyRoot = player.Character.HumanoidRootPart
+            local distance = (HumanoidRootPart.Position - enemyRoot.Position).Magnitude
+            if distance < shortestDistance then
+                shortestDistance = distance
+                nearest = player.Character
+            end
+        end
+    end
+    return nearest
+end
+
+RunService.Stepped:Connect(function()
+    if Settings.AutoBat then
+        local target = getNearestEnemy()
+        if target and target:FindFirstChild("HumanoidRootPart") then
+            -- Moves player close and equips/swings tool if available
+            local tool = Character:FindFirstChildOfClass("Tool") or LocalPlayer.Backpack:FindFirstChildOfClass("Tool")
+            if tool then
+                LocalPlayer.Character.Humanoid:EquipTool(tool)
+                tool:Activate()
+            end
+        end
+    end
+end)
+
+-- 2. Anti-Ragdoll Feature
+RunService.Heartbeat:Connect(function()
+    if Settings.AntiRagdoll then
+        -- Constantly monitor and remove typical ragdoll/state inhibitors
+        if Humanoid:GetState() == Enum.HumanoidStateType.Ragdoll or Humanoid:GetState() == Enum.HumanoidStateType.FallingDown then
+            Humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
+        end
+        -- Disable specific ragdoll attributes if present
+        for _, obj in ipairs(Character:GetChildren()) do
+            if obj:IsA("BallSocketConstraint") or obj.Name:lower():find("ragdoll") then
+                obj:Destroy()
+            end
+        end
+    end
+end)
+
+-- 3. Speed Boost Feature
+RunService.RenderStepped:Connect(function()
+    if Settings.SpeedBoost then
+        Humanoid.WalkSpeed = Settings.SpeedValue
+    else
+        Humanoid.WalkSpeed = 16 -- Normal default speed
+    end
+end)
+
+-- 4. Teleportation Function
+local function teleportTo(destinationCFrame)
+    if Character and HumanoidRootPart then
+        HumanoidRootPart.CFrame = destinationCFrame
+    end
+end
+
+-- UI Creation (Simple, lightweight GUI for control)
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "BrainrotHubGui"
+ScreenGui.Parent = game:GetService("CoreGui")
+
+local MainFrame = Instance.new("Frame")
+MainFrame.Size = UDim2.new(0, 250, 0, 320)
+MainFrame.Position = UDim2.new(0.1, 0, 0.1, 0)
+MainFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Draggable = true
+MainFrame.Parent = ScreenGui
+
+local UICorner = Instance.new("UICorner")
+UICorner.CornerRadius = UDim.new(0, 8)
+UICorner.Parent = MainFrame
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, 0, 0, 40)
+Title.BackgroundTransparency = 1
+Title.Text = "Brainrot Farm Co-Pilot"
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.TextScaled = true
+Title.Font = Enum.Font.SourceSansBold
+Title.Parent = MainFrame
+
+-- Helper function to create toggle buttons
+local function createButton(name, yPos, callback)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(0.9, 0, 0, 40)
+    btn.Position = UDim2.new(0.05, 0, 0, yPos)
+    btn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+    btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    btn.Text = name .. ": OFF"
+    btn.TextScaled = true
+    btn.Font = Enum.Font.SourceSans
+    btn.Parent = MainFrame
+
+    local btnCorner = Instance.new("UICorner")
+    btnCorner.CornerRadius = UDim.new(0, 6)
+    btnCorner.Parent = btn
+
+    local state = false
+    btn.MouseButton1Click:Connect(function()
+        state = not state
+        if state then
+            btn.BackgroundColor3 = Color3.fromRGB(0, 170, 0)
+            btn.Text = name .. ": ON"
+        else
+            btn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+            btn.Text = name .. ": OFF"
+        end
+        callback(state)
+    end)
+end
+
+-- Initialize UI Buttons
+createButton("Auto Bat", 50, function(state)
+    Settings.AutoBat = state
+end)
+
+createButton("Anti-Ragdoll", 100, function(state)
+    Settings.AntiRagdoll = state
+end)
+
+createButton("Speed Boost", 150, function(state)
+    Settings.SpeedBoost = state
+end)
+
+-- Teleport Button Example (Teleports to a safe area or random offset forward)
+local TpButton = Instance.new("TextButton")
+TpButton.Size = UDim2.new(0.9, 0, 0, 40)
+TpButton.Position = UDim2.new(0.05, 0, 0, 200)
+TpButton.BackgroundColor3 = Color3.fromRGB(70, 70, 150)
+TpButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+TpButton.Text = "Teleport Forward"
+TpButton.TextScaled = true
+TpButton.Font = Enum.Font.SourceSans
+TpButton.Parent = MainFrame
+
+local TpCorner = Instance.new("UICorner")
+TpCorner.CornerRadius = UDim.new(0, 6)
+TpCorner.Parent = TpButton
+
+TpButton.MouseButton1Click:Connect(function()
+    if HumanoidRootPart then
+        teleportTo(HumanoidRootPart.CFrame + (HumanoidRootPart.CFrame.LookVector * 25))
+    end
+end)
+
+-- Status text
+local StatusLabel = Instance.new("TextLabel")
+StatusLabel.Size = UDim2.new(0.9, 0, 0, 40)
+StatusLabel.Position = UDim2.new(0.05, 0, 0, 260)
+StatusLabel.BackgroundTransparency = 1
+StatusLabel.Text = "Status: Running Smoothly"
+StatusLabel.TextColor3 = Color3.fromRGB(0, 255, 0)
+StatusLabel.TextScaled = true
+StatusLabel.Font = Enum.Font.SourceSansItalic
+StatusLabel.Parent = MainFrame
+
+-- Update character reference on respawn
+LocalPlayer.CharacterAdded:Connect(function(newChar)
+    Character = newChar
+    HumanoidRootPart = newChar:WaitForChild("HumanoidRootPart")
+    Humanoid = newChar:WaitForChild("Humanoid")
+end)
